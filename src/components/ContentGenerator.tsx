@@ -1,13 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
 import { GoogleGenAI } from '@google/genai';
-import { RefreshCw, Download, Edit3, Image as ImageIcon, Wand2, Upload } from 'lucide-react';
-import html2canvas from 'html2canvas';
+import { RefreshCw, Download, Edit3, Image as ImageIcon, Wand2, Upload, Instagram } from 'lucide-react';
+import { toPng } from 'html-to-image';
 
 type SlideData = {
   id: string;
   headline: string;
   body: string;
-  cta: string;
 };
 
 type RatioType = '1:1' | '4:5' | '9:16';
@@ -18,8 +17,12 @@ export default function ContentGenerator({ apiKeyProp }: { apiKeyProp: string })
   const [contentType, setContentType] = useState('Microvlog');
   const [ratio, setRatio] = useState<RatioType>('4:5');
   const [typography, setTypography] = useState<TypographyType>('sans');
+  const [fontSizePx, setFontSizePx] = useState<number>(20);
+  const [paddingPx, setPaddingPx] = useState<number>(40);
   const [slideCount, setSlideCount] = useState(3);
   const [watermark, setWatermark] = useState('');
+  const [socialHandle, setSocialHandle] = useState('@qbstudio');
+  const [outroCta, setOutroCta] = useState('If you found this helpful,\nDrop a follow!');
   
   const [slides, setSlides] = useState<SlideData[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -64,14 +67,12 @@ Jumlah slide yang dibutuhkan: ${slideCount}.
 Setiap slide harus memiliki:
 - headline (Max 5-7 kata, bisa dikosongkan jika tidak relevan)
 - body (Narasi utama, maksimal 3 kalimat)
-- cta (Call to action atau penutup, diutamakan untuk slide terakhir)
 
 Berikan output dalam format JSON berupa array of objects. Format objek:
 {
   "id": "string unik",
   "headline": "string",
-  "body": "string",
-  "cta": "string"
+  "body": "string"
 }
 TIDAK BOLEH ADA teks lain selain JSON response (tidak perlu markdown code block).`;
 
@@ -168,18 +169,18 @@ TIDAK BOLEH ADA teks lain selain JSON response (tidak perlu markdown code block)
   const handleDownloadAll = async () => {
     try {
         setError(null);
-        for (let i = 0; i < slides.length; i++) {
+        for (let i = 0; i <= slides.length; i++) {
             const slideRef = previewRefs.current[i];
             if (slideRef) {
               await new Promise(r => setTimeout(r, 200)); 
-              const canvas = await html2canvas(slideRef, {
-                  scale: 2,
+              const url = await toPng(slideRef, {
+                  pixelRatio: 2,
                   backgroundColor: '#0f172a',
-                  useCORS: true,
-                  allowTaint: true,
-                  logging: false
+                  cacheBust: true,
+                  style: {
+                    transform: 'scale(1)',
+                  }
               });
-              const url = canvas.toDataURL('image/png');
               const a = document.createElement('a');
               a.href = url;
               a.download = `slide-${i + 1}.png`;
@@ -272,17 +273,45 @@ TIDAK BOLEH ADA teks lain selain JSON response (tidak perlu markdown code block)
           </div>
 
           <div>
-            <label className="block text-slate-400 text-[10px] uppercase font-bold tracking-wider mb-2">Typography</label>
-            <div className="relative">
-                <select 
-                    value={typography} 
-                    onChange={e => setTypography(e.target.value as TypographyType)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-slate-200 focus:outline-none focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/50 transition-all appearance-none font-medium text-sm"
-                >
-                    <option value="sans">Modern Sans</option>
-                    <option value="serif">Elegant Serif</option>
-                    <option value="display">Bold Display</option>
-                </select>
+            <label className="block text-slate-400 text-[10px] uppercase font-bold tracking-wider mb-2">Typography & Styles</label>
+            <div className="space-y-4">
+                <div className="relative">
+                    <select 
+                        value={typography} 
+                        onChange={e => setTypography(e.target.value as TypographyType)}
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-slate-200 focus:outline-none focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/50 transition-all appearance-none font-medium text-sm"
+                    >
+                        <option value="sans">Modern Sans</option>
+                        <option value="serif">Elegant Serif</option>
+                        <option value="display">Bold Display</option>
+                    </select>
+                </div>
+                <div>
+                    <label className="flex justify-between items-center text-slate-400 text-[10px] uppercase font-bold tracking-wider mb-2">
+                        <span>Font Size ({fontSizePx}px)</span>
+                    </label>
+                    <input 
+                        type="range" 
+                        min="12" 
+                        max="48" 
+                        value={fontSizePx} 
+                        onChange={e => setFontSizePx(Number(e.target.value))}
+                        className="w-full accent-emerald-500"
+                    />
+                </div>
+                <div>
+                    <label className="flex justify-between items-center text-slate-400 text-[10px] uppercase font-bold tracking-wider mb-2">
+                        <span>Horizontal Padding ({paddingPx}px)</span>
+                    </label>
+                    <input 
+                        type="range" 
+                        min="16" 
+                        max="80" 
+                        value={paddingPx} 
+                        onChange={e => setPaddingPx(Number(e.target.value))}
+                        className="w-full accent-emerald-500"
+                    />
+                </div>
             </div>
           </div>
 
@@ -294,6 +323,28 @@ TIDAK BOLEH ADA teks lain selain JSON response (tidak perlu markdown code block)
               onChange={e => handleWatermarkChange(e.target.value)}
               className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-slate-200 focus:outline-none focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/50 transition-all font-medium text-sm"
               placeholder="@quranbest"
+            />
+          </div>
+
+          <div>
+            <label className="block text-slate-400 text-[10px] uppercase font-bold tracking-wider mb-2">Social Hub Handle</label>
+            <input 
+              type="text" 
+              value={socialHandle}
+              onChange={e => setSocialHandle(e.target.value)}
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-slate-200 focus:outline-none focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/50 transition-all font-medium text-sm"
+              placeholder="@qbstudio"
+            />
+          </div>
+
+          <div>
+            <label className="block text-slate-400 text-[10px] uppercase font-bold tracking-wider mb-2">Outro CTA Text</label>
+            <textarea 
+              value={outroCta}
+              onChange={e => setOutroCta(e.target.value)}
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-slate-200 focus:outline-none focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/50 transition-all font-medium text-sm resize-none"
+              rows={2}
+              placeholder="If you found this helpful, Drop a follow!"
             />
           </div>
         </div>
@@ -402,14 +453,6 @@ TIDAK BOLEH ADA teks lain selain JSON response (tidak perlu markdown code block)
                                         rows={3}
                                         className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-slate-300 text-sm focus:border-emerald-500/50 outline-none resize-none transition-colors leading-relaxed"
                                     />
-                                    {slide.cta && (
-                                         <input
-                                            value={slide.cta}
-                                            onChange={e => updateSlide(index, 'cta', e.target.value)}
-                                            placeholder="Call to Action"
-                                            className="w-full bg-emerald-500/5 border border-emerald-500/20 rounded-lg px-3 py-2 text-emerald-400 font-bold text-xs focus:border-emerald-500/50 outline-none uppercase tracking-wide transition-colors"
-                                        />
-                                    )}
                                 </div>
                             </div>
                         ))}
@@ -430,18 +473,20 @@ TIDAK BOLEH ADA teks lain selain JSON response (tidak perlu markdown code block)
                     
                     <div className="flex-1 overflow-x-auto overflow-y-auto p-8 custom-scrollbar">
                         <div className="flex flex-nowrap lg:flex-wrap gap-8 justify-start lg:justify-center items-start min-w-max lg:min-w-0 pb-12">
-                            {slides.map((slide, index) => {
+                            {[...slides, { id: 'outro-slide', isOutro: true } as any].map((slide, index) => {
                                 // Determine styling based on Microvlog rules
                                 const isMicrovlog = contentType === 'Microvlog';
                                 const isFirstSlide = index === 0;
+                                const isOutroSlide = slide.isOutro === true;
                                 const hasBg = isMicrovlog && !!bgImage;
 
                                 return (
                                     <div key={index} className="flex flex-col gap-3 group">
                                         
                                         <div 
-                                            ref={el => previewRefs.current[index] = el}
+                                            ref={el => { previewRefs.current[index] = el; }}
                                             className={`${getContainerClasses()} ${getFontClasses()} border border-[#1e293b] rounded-3xl shadow-[0_25px_50px_-12px_rgba(0,0,0,0.5)] flex flex-col relative overflow-hidden bg-[#0f172a] transition-transform`}
+                                            style={{ paddingLeft: `${paddingPx}px`, paddingRight: `${paddingPx}px` }}
                                         >
                                             {/* Microvlog Render Logic */}
                                             {isMicrovlog ? (
@@ -470,48 +515,63 @@ TIDAK BOLEH ADA teks lain selain JSON response (tidak perlu markdown code block)
                                                     )}
 
                                                     {/* Content Layer with strict margins (Safe Area) */}
-                                                    <div className="relative z-10 flex flex-col h-full p-8 sm:p-10">
-                                                        {isFirstSlide ? (
+                                                    <div className="relative z-10 flex flex-col h-full py-8 sm:py-10">
+                                                        {isOutroSlide ? (
+                                                            <div className="flex flex-col h-full items-center justify-center text-center">
+                                                                <h2 className="break-words whitespace-normal font-bold text-[#ffffff] mb-8 leading-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)] w-full"
+                                                                    style={{ fontSize: `${fontSizePx * 1.5}px` }}>
+                                                                    {outroCta}
+                                                                </h2>
+                                                                {socialHandle && (
+                                                                     <div className="flex items-center gap-3 mt-4 bg-[#020617]/50 px-5 py-3 rounded-2xl border border-[#ffffff]/10 backdrop-blur-sm self-center">
+                                                                         <div className={`flex items-center gap-3 ${watermark ? 'border-r border-[#ffffff]/20 pr-4' : ''}`}>
+                                                                             <Instagram className="w-5 h-5 text-pink-500" />
+                                                                             <svg viewBox="0 0 448 512" fill="currentColor" className="w-4 h-4 text-white">
+                                                                                 <path d="M448,209.91a210.06,210.06,0,0,1-122.77-39.25V349.38A162.55,162.55,0,1,1,185,188.31V278.2a74.62,74.62,0,1,0,52.23,71.18V0l88,0a121.18,121.18,0,0,0,1.86,22.17h0A122.18,122.18,0,0,0,381,102.39a121.43,121.43,0,0,0,67,20.14Z"/>
+                                                                             </svg>
+                                                                             <span className="text-[#ffffff] font-bold tracking-wide" style={{ fontSize: `${fontSizePx * 0.9}px` }}>
+                                                                                 {socialHandle}
+                                                                             </span>
+                                                                         </div>
+                                                                         {watermark && (
+                                                                             <div className="pl-1">
+                                                                                 <span className="text-[#ffffff]/60 font-bold uppercase tracking-widest" style={{ fontSize: `${fontSizePx * 0.6}px` }}>
+                                                                                     {watermark}
+                                                                                 </span>
+                                                                             </div>
+                                                                         )}
+                                                                     </div>
+                                                                )}
+                                                            </div>
+                                                        ) : isFirstSlide ? (
                                                             // Slide 1: Focus on Headline and Header vibe
                                                             <div className="mt-auto flex flex-col mb-4">
                                                                  {slide.headline && (
-                                                                    <h2 className="text-3xl sm:text-4xl font-bold text-[#ffffff] mb-4 leading-[1.1] drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)]">
+                                                                    <h2 className="break-words whitespace-normal font-bold text-[#ffffff] mb-4 leading-[1.1] drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)]"
+                                                                        style={{ fontSize: `${fontSizePx * 1.8}px` }}>
                                                                         {slide.headline}
                                                                     </h2>
                                                                 )}
                                                                 {slide.body && (
-                                                                     <p className="text-[#e2e8f0]/90 text-sm sm:text-base leading-relaxed drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)] font-medium">
+                                                                     <p className="break-words whitespace-normal text-[#e2e8f0]/90 leading-relaxed drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)] font-medium"
+                                                                         style={{ fontSize: `${fontSizePx}px` }}>
                                                                         {slide.body}
                                                                     </p>
-                                                                )}
-                                                                {slide.cta && (
-                                                                    <div className="mt-6">
-                                                                        <span className="inline-block px-5 py-3 bg-[#020617]/80 backdrop-blur-md border border-[#10b981]/40 text-[#34d399] font-bold text-[10px] uppercase tracking-widest rounded-xl shadow-[0_10px_15px_-3px_rgba(0,0,0,0.5)]">
-                                                                            {slide.cta}
-                                                                        </span>
-                                                                    </div>
                                                                 )}
                                                             </div>
                                                         ) : (
                                                             // Slide 2..N: Clean text overlay
-                                                            <div className="flex flex-col h-full text-center">
+                                                            <div className="flex flex-col h-full items-center justify-center text-center">
                                                                 {slide.headline && (
-                                                                    <h2 className="text-2xl sm:text-3xl font-bold text-[#fbbf24] mt-2 mb-6 leading-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)] pb-6 border-b border-[#ffffff]/10 mx-auto inline-block max-w-[80%]">
+                                                                    <h2 className="break-words whitespace-normal font-bold text-[#fbbf24] mb-6 leading-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)] pb-6 border-b border-[#ffffff]/10 w-[80%]"
+                                                                        style={{ fontSize: `${fontSizePx * 1.5}px` }}>
                                                                         {slide.headline}
                                                                     </h2>
                                                                 )}
-                                                                <div className="flex-1 flex flex-col justify-center">
-                                                                    <p className="text-[#ffffff] text-lg sm:text-xl leading-relaxed font-medium drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)] max-w-sm mx-auto">
-                                                                        {slide.body}
-                                                                    </p>
-                                                                </div>
-                                                                {slide.cta && (
-                                                                    <div className="mt-6 mb-4">
-                                                                        <span className="inline-block px-5 py-3 bg-[#020617]/80 backdrop-blur-md border border-[#10b981]/40 text-[#34d399] font-bold text-[10px] uppercase tracking-widest rounded-xl shadow-[0_10px_15px_-3px_rgba(0,0,0,0.5)]">
-                                                                            {slide.cta}
-                                                                        </span>
-                                                                    </div>
-                                                                )}
+                                                                <p className="break-words whitespace-normal text-[#ffffff] leading-relaxed font-medium drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]"
+                                                                    style={{ fontSize: `${fontSizePx}px` }}>
+                                                                    {slide.body}
+                                                                </p>
                                                             </div>
                                                         )}
                                                     </div>
@@ -524,31 +584,56 @@ TIDAK BOLEH ADA teks lain selain JSON response (tidak perlu markdown code block)
                                                         <div className="w-48 h-48 rounded-full bg-[#10b981] blur-3xl mix-blend-screen"></div>
                                                     </div>
                                                     
-                                                    <div className="relative z-10 flex flex-col h-full p-8 sm:p-10">
-                                                        {slide.headline && (
-                                                            <h2 className="text-2xl sm:text-3xl font-bold text-[#fbbf24] mb-6 leading-[1.15]">
-                                                                {slide.headline}
-                                                            </h2>
-                                                        )}
-                                                        <div className="text-[#e2e8f0] text-base sm:text-lg leading-[1.6] flex-1">
-                                                            {slide.body}
-                                                        </div>
-                                                        {slide.cta && (
-                                                            <div className="mt-auto mb-4 pt-8">
-                                                                <span className="inline-block px-5 py-3 bg-[#020617]/80 backdrop-blur-md border border-[#10b981]/40 text-[#34d399] font-bold text-[10px] uppercase tracking-widest rounded-xl shadow-[0_10px_15px_-3px_rgba(0,0,0,0.5)]">
-                                                                    {slide.cta}
-                                                                </span>
+                                                    <div className="relative z-10 flex flex-col h-full py-8 sm:py-10">
+                                                        {isOutroSlide ? (
+                                                            <div className="flex flex-col h-full items-center justify-center text-center">
+                                                                <h2 className="break-words whitespace-normal font-bold text-[#fbbf24] mb-8 leading-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)] w-full"
+                                                                    style={{ fontSize: `${fontSizePx * 1.5}px` }}>
+                                                                    {outroCta}
+                                                                </h2>
+                                                                {socialHandle && (
+                                                                     <div className="flex items-center gap-3 mt-4 bg-[#020617]/50 px-5 py-3 rounded-2xl border border-[#10b981]/20 backdrop-blur-sm self-center">
+                                                                         <div className={`flex items-center gap-3 ${watermark ? 'border-r border-[#10b981]/20 pr-4' : ''}`}>
+                                                                             <Instagram className="w-5 h-5 text-pink-500" />
+                                                                             <svg viewBox="0 0 448 512" fill="currentColor" className="w-4 h-4 text-[#e2e8f0]">
+                                                                                 <path d="M448,209.91a210.06,210.06,0,0,1-122.77-39.25V349.38A162.55,162.55,0,1,1,185,188.31V278.2a74.62,74.62,0,1,0,52.23,71.18V0l88,0a121.18,121.18,0,0,0,1.86,22.17h0A122.18,122.18,0,0,0,381,102.39a121.43,121.43,0,0,0,67,20.14Z"/>
+                                                                             </svg>
+                                                                             <span className="text-[#e2e8f0] font-bold tracking-wide" style={{ fontSize: `${fontSizePx * 0.9}px` }}>
+                                                                                 {socialHandle}
+                                                                             </span>
+                                                                         </div>
+                                                                         {watermark && (
+                                                                             <div className="pl-1">
+                                                                                 <span className="text-[#10b981]/80 font-bold uppercase tracking-widest" style={{ fontSize: `${fontSizePx * 0.6}px` }}>
+                                                                                     {watermark}
+                                                                                 </span>
+                                                                             </div>
+                                                                         )}
+                                                                     </div>
+                                                                )}
                                                             </div>
+                                                        ) : (
+                                                            <>
+                                                                {slide.headline && (
+                                                                    <h2 className="break-words whitespace-normal font-bold text-[#fbbf24] mb-6 leading-[1.15]"
+                                                                        style={{ fontSize: `${fontSizePx * 1.5}px` }}>
+                                                                        {slide.headline}
+                                                                    </h2>
+                                                                )}
+                                                                <div className="break-words whitespace-normal text-[#e2e8f0] leading-[1.6] flex-1"
+                                                                     style={{ fontSize: `${fontSizePx}px` }}>
+                                                                    {slide.body}
+                                                                </div>
+                                                            </>
                                                         )}
                                                     </div>
                                                 </>
                                             )}
 
-                                            {/* Watermark Section (Fixed at bottom for all) */}
-                                            {watermark && (
-                                                <div className="absolute bottom-6 left-8 right-8 flex justify-between items-center text-[10px] uppercase tracking-widest font-sans font-bold z-20">
+                                            {/* Watermark Section (Fixed at bottom for all EXCEPT outro) */}
+                                            {(watermark && !isOutroSlide) && (
+                                                <div className="absolute bottom-[24px] left-0 right-0 flex justify-center items-center text-[10px] uppercase tracking-widest font-sans font-bold z-20">
                                                     <span className="text-[#ffffff]/60 drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]">{watermark}</span>
-                                                    <span className="text-[#10b981]/80 drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]">QB Studio</span>
                                                 </div>
                                             )}
                                         </div>
