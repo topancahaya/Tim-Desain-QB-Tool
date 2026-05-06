@@ -441,7 +441,7 @@ TIDAK BOLEH ADA teks lain selain JSON response (tidak perlu markdown code block)
                                         
                                         <div 
                                             ref={el => previewRefs.current[index] = el}
-                                            className={`${getContainerClasses()} ${getFontClasses()} border border-slate-800 rounded-3xl shadow-2xl flex flex-col relative overflow-hidden bg-slate-900 transition-transform`}
+                                            className={`${getContainerClasses()} ${getFontClasses()} border border-[#1e293b] rounded-3xl shadow-[0_25px_50px_-12px_rgba(0,0,0,0.5)] flex flex-col relative overflow-hidden bg-[#0f172a] transition-transform`}
                                         >
                                             {/* Microvlog Render Logic */}
                                             {isMicrovlog ? (
@@ -457,14 +457,14 @@ TIDAK BOLEH ADA teks lain selain JSON response (tidak perlu markdown code block)
                                                             />
                                                             {/* Overlay for readability on blurred slides */}
                                                             {!isFirstSlide && (
-                                                                <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-900/80 to-slate-900/40"></div>
+                                                                <div className="absolute inset-0 bg-gradient-to-t from-[#020617] via-[#0f172a]/80 to-[#0f172a]/40"></div>
                                                             )}
                                                             {isFirstSlide && (
-                                                                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/60 to-transparent"></div>
+                                                                 <div className="absolute inset-0 bg-gradient-to-t from-[#020617] via-[#020617]/60 to-transparent"></div>
                                                             )}
                                                         </div>
                                                     ) : (
-                                                        <div className="absolute inset-0 bg-slate-900 z-0 flex items-center justify-center opacity-10">
+                                                        <div className="absolute inset-0 bg-[#0f172a] z-0 flex items-center justify-center opacity-10">
                                                             <ImageIcon className="w-16 h-16" />
                                                         </div>
                                                     )}
@@ -473,32 +473,41 @@ TIDAK BOLEH ADA teks lain selain JSON response (tidak perlu markdown code block)
                                                     <div className="relative z-10 flex flex-col h-full p-8 sm:p-10">
                                                         {isFirstSlide ? (
                                                             // Slide 1: Focus on Headline and Header vibe
-                                                            <div className="mt-auto flex flex-col">
+                                                            <div className="mt-auto flex flex-col mb-4">
                                                                  {slide.headline && (
-                                                                    <h2 className="text-3xl sm:text-4xl font-bold text-white mb-4 leading-[1.1] drop-shadow-md">
+                                                                    <h2 className="text-3xl sm:text-4xl font-bold text-[#ffffff] mb-4 leading-[1.1] drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)]">
                                                                         {slide.headline}
                                                                     </h2>
                                                                 )}
                                                                 {slide.body && (
-                                                                     <p className="text-slate-200/90 text-sm sm:text-base leading-relaxed drop-shadow-sm font-medium">
+                                                                     <p className="text-[#e2e8f0]/90 text-sm sm:text-base leading-relaxed drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)] font-medium">
                                                                         {slide.body}
                                                                     </p>
+                                                                )}
+                                                                {slide.cta && (
+                                                                    <div className="mt-6">
+                                                                        <span className="inline-block px-5 py-3 bg-[#020617]/80 backdrop-blur-md border border-[#10b981]/40 text-[#34d399] font-bold text-[10px] uppercase tracking-widest rounded-xl shadow-[0_10px_15px_-3px_rgba(0,0,0,0.5)]">
+                                                                            {slide.cta}
+                                                                        </span>
+                                                                    </div>
                                                                 )}
                                                             </div>
                                                         ) : (
                                                             // Slide 2..N: Clean text overlay
-                                                            <div className="flex flex-col h-full justify-center text-center">
+                                                            <div className="flex flex-col h-full text-center">
                                                                 {slide.headline && (
-                                                                    <h2 className="text-2xl sm:text-3xl font-bold text-amber-400 mb-6 leading-tight drop-shadow-md pb-6 border-b border-white/10 mx-auto inline-block max-w-[80%]">
+                                                                    <h2 className="text-2xl sm:text-3xl font-bold text-[#fbbf24] mt-2 mb-6 leading-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)] pb-6 border-b border-[#ffffff]/10 mx-auto inline-block max-w-[80%]">
                                                                         {slide.headline}
                                                                     </h2>
                                                                 )}
-                                                                <p className="text-white text-lg sm:text-xl leading-relaxed font-medium drop-shadow-sm max-w-sm mx-auto">
-                                                                    {slide.body}
-                                                                </p>
+                                                                <div className="flex-1 flex flex-col justify-center">
+                                                                    <p className="text-[#ffffff] text-lg sm:text-xl leading-relaxed font-medium drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)] max-w-sm mx-auto">
+                                                                        {slide.body}
+                                                                    </p>
+                                                                </div>
                                                                 {slide.cta && (
-                                                                    <div className="mt-8 pt-6">
-                                                                        <span className="inline-block px-6 py-3 bg-emerald-500 text-slate-950 font-bold text-xs uppercase tracking-widest rounded-full shadow-lg">
+                                                                    <div className="mt-6 mb-4">
+                                                                        <span className="inline-block px-5 py-3 bg-[#020617]/80 backdrop-blur-md border border-[#10b981]/40 text-[#34d399] font-bold text-[10px] uppercase tracking-widest rounded-xl shadow-[0_10px_15px_-3px_rgba(0,0,0,0.5)]">
                                                                             {slide.cta}
                                                                         </span>
                                                                     </div>
@@ -512,21 +521,23 @@ TIDAK BOLEH ADA teks lain selain JSON response (tidak perlu markdown code block)
                                                 /* Comic Strip / Standard Logic */
                                                 <>
                                                     <div className="absolute top-0 right-0 p-8 opacity-[0.03] pointer-events-none z-0">
-                                                        <div className="w-48 h-48 rounded-full bg-emerald-500 blur-3xl mix-blend-screen"></div>
+                                                        <div className="w-48 h-48 rounded-full bg-[#10b981] blur-3xl mix-blend-screen"></div>
                                                     </div>
                                                     
                                                     <div className="relative z-10 flex flex-col h-full p-8 sm:p-10">
                                                         {slide.headline && (
-                                                            <h2 className="text-2xl sm:text-3xl font-bold text-amber-400 mb-6 leading-[1.15]">
+                                                            <h2 className="text-2xl sm:text-3xl font-bold text-[#fbbf24] mb-6 leading-[1.15]">
                                                                 {slide.headline}
                                                             </h2>
                                                         )}
-                                                        <div className="text-slate-200 text-base sm:text-lg leading-[1.6] flex-1">
+                                                        <div className="text-[#e2e8f0] text-base sm:text-lg leading-[1.6] flex-1">
                                                             {slide.body}
                                                         </div>
                                                         {slide.cta && (
-                                                            <div className="mt-8 text-emerald-400 font-bold text-sm uppercase tracking-wider">
-                                                                {slide.cta}
+                                                            <div className="mt-auto mb-4 pt-8">
+                                                                <span className="inline-block px-5 py-3 bg-[#020617]/80 backdrop-blur-md border border-[#10b981]/40 text-[#34d399] font-bold text-[10px] uppercase tracking-widest rounded-xl shadow-[0_10px_15px_-3px_rgba(0,0,0,0.5)]">
+                                                                    {slide.cta}
+                                                                </span>
                                                             </div>
                                                         )}
                                                     </div>
@@ -536,8 +547,8 @@ TIDAK BOLEH ADA teks lain selain JSON response (tidak perlu markdown code block)
                                             {/* Watermark Section (Fixed at bottom for all) */}
                                             {watermark && (
                                                 <div className="absolute bottom-6 left-8 right-8 flex justify-between items-center text-[10px] uppercase tracking-widest font-sans font-bold z-20">
-                                                    <span className="text-white/60 drop-shadow-sm">{watermark}</span>
-                                                    <span className="text-emerald-500/80 drop-shadow-sm">QB Studio</span>
+                                                    <span className="text-[#ffffff]/60 drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]">{watermark}</span>
+                                                    <span className="text-[#10b981]/80 drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]">QB Studio</span>
                                                 </div>
                                             )}
                                         </div>
