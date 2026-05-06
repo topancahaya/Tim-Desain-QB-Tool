@@ -1,9 +1,12 @@
 import { useState, useEffect } from 'react';
 import ImageCompressor from './components/ImageCompressor';
 import AIChecker from './components/AIChecker';
+import ContentGenerator from './components/ContentGenerator';
+import { LayoutDashboard, FileImage, ShieldCheck, PenTool, Key } from 'lucide-react';
 
 export default function App() {
   const [apiKey, setApiKey] = useState('');
+  const [activeTab, setActiveTab] = useState<'image' | 'issue' | 'content'>('content');
 
   useEffect(() => {
     // Load saved API key from LocalStorage on mount
@@ -19,53 +22,99 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0A0A0A] text-white flex flex-col font-sans overflow-x-hidden">
-      <header className="p-4 sm:p-6 border-b border-white/10 flex flex-col sm:flex-row justify-between items-center bg-[#0F0F0F] gap-4">
-        <div className="flex items-baseline gap-4">
-          <h1 className="text-2xl sm:text-3xl font-serif italic tracking-tighter">Verbum & Visus</h1>
-          <span className="text-[10px] uppercase tracking-[0.2em] opacity-40 hidden sm:inline-block">All-in-One Content Studio</span>
-        </div>
-
-        <div className="flex items-center gap-3 w-full sm:w-auto">
-          <div className="bg-white/5 px-4 py-2 rounded-full border border-white/10 flex items-center gap-3 w-full sm:w-auto transition-colors focus-within:border-white/30">
-            <div className={`w-1.5 h-1.5 rounded-full shadow-[0_0_8px_currentColor] ${apiKey ? 'bg-emerald-500 text-emerald-500' : 'bg-red-500 text-red-500'}`}></div>
-            <input 
-              type="password" 
-              placeholder="ENTER GEMINI API KEY..." 
-              value={apiKey}
-              onChange={(e) => saveApiKey(e.target.value)}
-              className="bg-transparent border-none outline-none text-[10px] w-full sm:w-56 placeholder:text-white/20 font-medium tracking-widest uppercase"
-            />
+    <div className="min-h-screen bg-slate-950 text-white flex flex-col md:flex-row font-sans overflow-hidden">
+      
+      {/* Sidebar Navigation */}
+      <aside className="w-full md:w-64 bg-[#0f172a] border-b md:border-b-0 md:border-r border-slate-800 flex flex-col shrink-0">
+        <div className="p-6 flex items-baseline gap-3 border-b border-slate-800">
+          <div className="w-8 h-8 bg-emerald-500 rounded-lg flex items-center justify-center shrink-0">
+            <LayoutDashboard className="w-5 h-5 text-slate-900" />
+          </div>
+          <div className="flex flex-col">
+            <h1 className="text-xl font-bold tracking-tight text-white uppercase font-sans">QB EDITO</h1>
+            <span className="text-[9px] uppercase tracking-[0.2em] text-emerald-500 font-bold">Content Studio</span>
           </div>
         </div>
-      </header>
 
-      <main className="flex-1 lg:grid lg:grid-cols-12 flex flex-col">
-        <section className="lg:col-span-5 border-b lg:border-b-0 lg:border-r border-white/10 p-4 sm:p-8 flex flex-col gap-8 bg-[#0C0C0C]">
-          <div className="flex items-baseline justify-between">
-            <h2 className="text-4xl sm:text-5xl font-serif leading-none tracking-tighter">Visus</h2>
-            <span className="text-[9px] uppercase tracking-[0.3em] opacity-30">Image Optimizer</span>
-          </div>
-          <ImageCompressor />
-        </section>
+        <nav className="flex-1 p-4 flex flex-col gap-2 overflow-y-auto">
+          <div className="text-[10px] uppercase tracking-widest text-slate-500 font-bold mb-2 mt-4 px-3">Utilities</div>
+          
+          <button 
+            onClick={() => setActiveTab('image')}
+            className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all text-sm font-medium ${activeTab === 'image' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200 border border-transparent'}`}
+          >
+            <FileImage className="w-4 h-4" />
+            Image Optimizer
+          </button>
+          
+          <button 
+            onClick={() => setActiveTab('issue')}
+            className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all text-sm font-medium ${activeTab === 'issue' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200 border border-transparent'}`}
+          >
+            <ShieldCheck className="w-4 h-4" />
+            QA Checker
+          </button>
 
-        <section className="lg:col-span-7 p-4 sm:p-8 flex flex-col gap-8 bg-[#0A0A0A]">
-          <div className="flex items-baseline justify-between">
-            <h2 className="text-4xl sm:text-5xl font-serif leading-none tracking-tighter">Verbum</h2>
-            <span className="text-[9px] uppercase tracking-[0.3em] opacity-30">AI Linguistic Analysis</span>
+          <div className="text-[10px] uppercase tracking-widest text-slate-500 font-bold mb-2 mt-6 px-3">Creative</div>
+
+          <button 
+            onClick={() => setActiveTab('content')}
+            className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all text-sm font-medium ${activeTab === 'content' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200 border border-transparent'}`}
+          >
+            <PenTool className="w-4 h-4" />
+            Content Generator
+          </button>
+
+        </nav>
+
+        <div className="p-6 border-t border-slate-800">
+            <div className="bg-slate-900 px-4 py-3 rounded-xl border border-slate-800 flex flex-col gap-2 focus-within:border-emerald-500/50 transition-colors">
+              <div className="flex items-center gap-2 text-[10px] uppercase tracking-widest text-slate-500 font-bold mb-1">
+                <Key className="w-3 h-3" />
+                <span>API Key</span>
+                <div className={`ml-auto w-1.5 h-1.5 rounded-full ${apiKey ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]' : 'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]'}`}></div>
+              </div>
+              <input 
+                type="password" 
+                placeholder="GEMINI_API_KEY" 
+                value={apiKey}
+                onChange={(e) => saveApiKey(e.target.value)}
+                className="bg-transparent border-none outline-none text-xs w-full text-slate-300 placeholder:text-slate-600 font-mono"
+              />
+            </div>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <main className="flex-1 flex flex-col h-[calc(100vh-auto)] md:h-screen overflow-hidden bg-slate-950">
+        {activeTab === 'image' && (
+           <div className="h-full overflow-y-auto p-4 sm:p-8 flex flex-col gap-6">
+              <div className="flex flex-col gap-2 mb-4">
+                <h2 className="text-3xl font-serif tracking-tight text-white">Image Optimizer</h2>
+                <p className="text-sm text-slate-400">Compress and clean up images before publishing.</p>
+              </div>
+              <ImageCompressor />
+           </div>
+        )}
+        
+        {activeTab === 'issue' && (
+          <div className="h-full overflow-y-auto p-4 sm:p-8 flex flex-col gap-6">
+              <div className="flex flex-col gap-2 mb-4">
+                <h2 className="text-3xl font-serif tracking-tight text-white">QA Checker</h2>
+                <p className="text-sm text-slate-400">AI-powered linguistic analysis and fact-checking.</p>
+              </div>
+              <div className="flex-1 min-h-[600px]">
+                <AIChecker apiKeyProp={apiKey} />
+              </div>
+           </div>
+        )}
+
+        {activeTab === 'content' && (
+          <div className="h-full flex flex-col">
+            <ContentGenerator apiKeyProp={apiKey} />
           </div>
-          <AIChecker apiKeyProp={apiKey} />
-        </section>
+        )}
       </main>
-
-      <footer className="p-6 sm:h-12 sm:px-8 border-t border-white/5 flex flex-col sm:flex-row items-center justify-between text-[9px] opacity-30 bg-[#0A0A0A] font-medium tracking-[0.15em] uppercase gap-4 text-center sm:text-left">
-        <div>Secure Browser-Level Processing (Client-Side)</div>
-        <div className="flex flex-wrap justify-center gap-4 sm:gap-8">
-          <span>Gemini Pro 1.5 Engine</span>
-          <span>Latency: 0ms</span>
-          <span>Session: LocalStorage</span>
-        </div>
-      </footer>
     </div>
   );
 }
