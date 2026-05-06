@@ -166,22 +166,31 @@ TIDAK BOLEH ADA teks lain selain JSON response (tidak perlu markdown code block)
   };
 
   const handleDownloadAll = async () => {
-    for (let i = 0; i < slides.length; i++) {
-        const slideRef = previewRefs.current[i];
-        if (slideRef) {
-          await new Promise(r => setTimeout(r, 200)); 
-          const canvas = await html2canvas(slideRef, {
-              scale: 2,
-              backgroundColor: '#0f172a',
-              useCORS: true,
-              logging: false
-          });
-          const url = canvas.toDataURL('image/png');
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = `slide-${i + 1}.png`;
-          a.click();
+    try {
+        setError(null);
+        for (let i = 0; i < slides.length; i++) {
+            const slideRef = previewRefs.current[i];
+            if (slideRef) {
+              await new Promise(r => setTimeout(r, 200)); 
+              const canvas = await html2canvas(slideRef, {
+                  scale: 2,
+                  backgroundColor: '#0f172a',
+                  useCORS: true,
+                  allowTaint: true,
+                  logging: false
+              });
+              const url = canvas.toDataURL('image/png');
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `slide-${i + 1}.png`;
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+            }
         }
+    } catch (err: any) {
+        console.error("Download error:", err);
+        setError(`Gagal mengunduh: ${err.message || String(err)}`);
     }
   };
 
@@ -444,7 +453,7 @@ TIDAK BOLEH ADA teks lain selain JSON response (tidak perlu markdown code block)
                                                                 src={bgImage} 
                                                                 alt="Background" 
                                                                 className={`w-full h-full object-cover origin-center ${!isFirstSlide ? 'blur-md scale-110 opacity-60' : ''}`}
-                                                                crossOrigin="anonymous"
+                                                                crossOrigin={bgImage && bgImage.startsWith('data:') ? undefined : 'anonymous'}
                                                             />
                                                             {/* Overlay for readability on blurred slides */}
                                                             {!isFirstSlide && (
