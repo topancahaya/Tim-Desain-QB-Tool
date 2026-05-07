@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react';
 import { UploadCloud, RefreshCw, X, Plus } from 'lucide-react';
+import UPNG from 'upng-js';
 
 type ImageItem = {
   id: string;
@@ -42,10 +43,26 @@ export default function ImageCompressor() {
   };
 
   const removeImage = (id: string) => {
-    setImages(prev => prev.filter(img => img.id !== id));
+    setImages(prev => {
+      const filtered = prev.filter(img => {
+        if (img.id === id) {
+          if (img.compressedUrl && img.compressedUrl.startsWith('blob:')) {
+            URL.revokeObjectURL(img.compressedUrl);
+          }
+          return false;
+        }
+        return true;
+      });
+      return filtered;
+    });
   };
 
   const removeAll = () => {
+    images.forEach(img => {
+       if (img.compressedUrl && img.compressedUrl.startsWith('blob:')) {
+         URL.revokeObjectURL(img.compressedUrl);
+       }
+    });
     setImages([]);
   };
 
@@ -81,20 +98,48 @@ export default function ImageCompressor() {
 
             canvas.width = img.width;
             canvas.height = img.height;
+            
+            // Clear canvas to ensure transparency is handled correctly
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-            const dataUrl = canvas.toDataURL('image/jpeg', quality);
-            const base64Length = dataUrl.length - (dataUrl.indexOf(',') + 1);
-            const padding = (dataUrl.charAt(dataUrl.length - 2) === '=') ? 2 : ((dataUrl.charAt(dataUrl.length - 1) === '=') ? 1 : 0);
-            const fileSize = (base64Length * 0.75) - padding;
+            let compressedUrl = '';
+            let fileSize = 0;
+
+            if (item.file.type === 'image/png') {
+                // Use UPNG for PNG quantization
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                
+                // Map quality (0.1 - 1.0) to number of colors (2 to 256)
+                // 0 means lossless in some implementations, but here we want quantization
+                const cnum = Math.max(2, Math.floor(quality * 256));
+                
+                // UPNG.encode expects an array of buffers
+                const compressedBuffer = UPNG.encode([imageData.data.buffer], canvas.width, canvas.height, cnum);
+                const blob = new Blob([compressedBuffer], { type: 'image/png' });
+                
+                // Cleanup previous compressed URL if exists
+                if (item.compressedUrl && item.compressedUrl.startsWith('blob:')) {
+                    URL.revokeObjectURL(item.compressedUrl);
+                }
+                
+                compressedUrl = URL.createObjectURL(blob);
+                fileSize = blob.size;
+            } else {
+                // Default to JPEG for others
+                compressedUrl = canvas.toDataURL('image/jpeg', quality);
+                const base64Length = compressedUrl.length - (compressedUrl.indexOf(',') + 1);
+                const padding = (compressedUrl.charAt(compressedUrl.length - 2) === '=') ? 2 : ((compressedUrl.charAt(compressedUrl.length - 1) === '=') ? 1 : 0);
+                fileSize = (base64Length * 0.75) - padding;
+            }
 
             updatedImages[i] = {
                 ...item,
-                compressedUrl: dataUrl,
+                compressedUrl: compressedUrl,
                 compressedSize: fileSize
             };
         } catch (error) {
-            console.error('Error compressing image:', item.file.name);
+            console.error('Error compressing image:', item.file.name, error);
         }
     }
     

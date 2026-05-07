@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Loader2, ImagePlus, X } from 'lucide-react';
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenerativeAI } from '@google/generative-ai';
 import Markdown from 'react-markdown';
 
 export default function AIChecker({ apiKeyProp }: { apiKeyProp: string }) {
@@ -30,7 +30,7 @@ export default function AIChecker({ apiKeyProp }: { apiKeyProp: string }) {
       return;
     }
 
-    const activeKey = apiKeyProp || process.env.GEMINI_API_KEY;
+    const activeKey = apiKeyProp || (typeof process !== 'undefined' ? process.env.GEMINI_API_KEY : '');
     if (!activeKey) {
       setError('API Key is missing. Please provide it in the header.');
       return;
@@ -41,31 +41,31 @@ export default function AIChecker({ apiKeyProp }: { apiKeyProp: string }) {
     setIsAnalyzing(true);
 
     try {
-      const ai = new GoogleGenAI({ apiKey: activeKey });
+      const genAI = new GoogleGenerativeAI(activeKey);
+      const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
       
       const inputContent = `Catatan Pengguna/Konteks Tambahan:\n"""\n${text || "(Tidak ada teks tambahan yang diberikan. Ekstrak teks langsung dari gambar desain yang dilampirkan.)"}\n"""`;
-      let prompt = '';
+      let promptText = '';
       const summaryInstruction = `\n\nPENTING: Di bagian paling akhir respons, WAJIB berikan bagian blok "🎯 KESIMPULAN & HIGHLIGHT" yang berisi poin-poin berikut secara ringkas:\n- 📝 Status Typo/Error: (Ada / Tidak ada)\n- 🚀 Status Kelayakan Rilis: (Siap Rilis / Perlu Revisi)\n- 💡 Catatan Final: (1-2 kalimat alasan singkat)`;
       
       if (mode === 'typo') {
-        prompt = `Bertindaklah sebagai profesional UI/UX copywriter dan editor. Ekstrak semua teks dari desain/gambar yang dilampirkan. Analisis adanya salah ketik (typo), kesalahan tata bahasa, dan perbaiki alur logika serta keterbacaan (konteks wording). Berikan saran mendetail dan teks yang sudah diperbaiki sepenuhnya. BERIKAN SELURUH RESPONS DALAM BAHASA INDONESIA.${summaryInstruction}\n\n${inputContent}`;
+        promptText = `Bertindaklah sebagai profesional UI/UX copywriter dan editor. Ekstrak semua teks dari desain/gambar yang dilampirkan. Analisis adanya salah ketik (typo), kesalahan tata bahasa, dan perbaiki alur logika serta keterbacaan (konteks wording). Berikan saran mendetail dan teks yang sudah diperbaiki sepenuhnya. BERIKAN SELURUH RESPONS DALAM BAHASA INDONESIA.${summaryInstruction}\n\n${inputContent}`;
       } else {
-        prompt = `Bertindaklah sebagai peneliti dan pengecek fakta (fact-checker). Ekstrak semua teks dari desain/gambar yang dilampirkan. Verifikasi keabsahan kutipan, referensi, atau klaim (dalil) yang ditemukan langsung di dalam desain. Identifikasi apakah itu akurat, kutip sumber aslinya jika memungkinkan, dan perbaiki distorsi atau info yang meleset. BERIKAN SELURUH RESPONS DALAM BAHASA INDONESIA.${summaryInstruction}\n\n${inputContent}`;
+        promptText = `Bertindaklah sebagai peneliti dan pengecek fakta (fact-checker). Ekstrak semua teks dari desain/gambar yang dilampirkan. Verifikasi keabsahan kutipan, referensi, atau klaim (dalil) yang ditemukan langsung di dalam desain. Identifikasi apakah itu akurat, kutip sumber aslinya jika memungkinkan, dan perbaiki distorsi atau info yang meleset. BERIKAN SELURUH RESPONS DALAM BAHASA INDONESIA.${summaryInstruction}\n\n${inputContent}`;
       }
 
       const parts: any[] = [];
       for (const file of imageFiles) {
         parts.push(await fileToGenerativePart(file));
       }
-      parts.push(prompt);
+      parts.push({ text: promptText });
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: parts
-      });
+      const resultResp = await model.generateContent(parts);
+      const response = await resultResp.response;
+      const responseText = response.text();
 
-      if (response.text) {
-        setResult(response.text);
+      if (responseText) {
+        setResult(responseText);
       } else {
         setError('Failed to retrieve a valid response from the AI.');
       }

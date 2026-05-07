@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { GoogleGenAI } from '@google/genai';
-import { RefreshCw, Download, Edit3, Image as ImageIcon, Wand2, Upload, Instagram } from 'lucide-react';
+import { GoogleGenerativeAI } from '@google/generative-ai';
+import { RefreshCw, Download, Edit3, Image as ImageIcon, Wand2, Upload, Instagram, Plus, Trash2 } from 'lucide-react';
 import { toPng } from 'html-to-image';
 
 type SlideData = {
@@ -61,7 +61,8 @@ export default function ContentGenerator({ apiKeyProp }: { apiKeyProp: string })
     setImagePrompt(`Cinematic concept for: ${topic}`);
 
     try {
-      const ai = new GoogleGenAI({ apiKey: apiKeyProp });
+      const genAI = new GoogleGenerativeAI(apiKeyProp);
+      const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
       const prompt = `Buat konten draf untuk ${contentType} tentang topik "${topic}".
 Jumlah slide yang dibutuhkan: ${slideCount}.
 Setiap slide harus memiliki:
@@ -76,15 +77,9 @@ Berikan output dalam format JSON berupa array of objects. Format objek:
 }
 TIDAK BOLEH ADA teks lain selain JSON response (tidak perlu markdown code block).`;
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: prompt,
-        config: {
-            temperature: 0.7
-        }
-      });
-
-      let textContent = response.text || '';
+      const result = await model.generateContent(prompt);
+      const response = await result.response;
+      let textContent = response.text() || '';
       textContent = textContent.replace(/```json/gi, '').replace(/```/gi, '').trim();
       
       const parsedData = JSON.parse(textContent);
@@ -110,37 +105,11 @@ TIDAK BOLEH ADA teks lain selain JSON response (tidak perlu markdown code block)
     setIsGeneratingImage(true);
     setError(null);
 
-    let mappedRatio = '1:1';
-    if (ratio === '4:5') mappedRatio = '3:4';
-    if (ratio === '9:16') mappedRatio = '9:16';
-
     try {
-      const ai = new GoogleGenAI({ apiKey: apiKeyProp });
-      const response = await ai.models.generateContent({
-        model: 'gemini-3.1-flash-image-preview',
-        contents: { parts: [{ text: imagePrompt + '. High quality, cinematic lighting, no text, clean composition' }]},
-        config: {
-          imageConfig: {
-            aspectRatio: mappedRatio,
-            imageSize: '1K'
-          }
-        }
-      });
-
-      let foundImage = false;
-      for (const part of response.candidates?.[0]?.content?.parts || []) {
-        if (part.inlineData) {
-          const base64 = part.inlineData.data;
-          setBgImage(`data:image/jpeg;base64,${base64}`);
-          foundImage = true;
-          break;
-        }
-      }
-
-      if (!foundImage) {
-        throw new Error('No image returned by the model.');
-      }
-
+      // NOTE: Gemini SDK currently does not support direct image generation.
+      // This is a placeholder for when it does or for a different integration.
+      // For now, we will suggest the user to use a real image generation service.
+      throw new Error('Image generation is currently not supported via the Gemini API SDK in this environment. Please upload an image manually.');
     } catch (err: any) {
       console.error(err);
       setError(`Gagal membuat gambar: ${err.message || 'Unknown error'}`);
@@ -158,6 +127,16 @@ TIDAK BOLEH ADA teks lain selain JSON response (tidak perlu markdown code block)
         };
         reader.readAsDataURL(file);
     }
+  };
+
+  const addSlide = () => {
+    setSlides([...slides, { id: Date.now().toString(), headline: '', body: '' }]);
+  };
+
+  const removeSlide = (index: number) => {
+    const newSlides = [...slides];
+    newSlides.splice(index, 1);
+    setSlides(newSlides);
   };
 
   const updateSlide = (index: number, field: keyof SlideData, value: string) => {
@@ -197,10 +176,10 @@ TIDAK BOLEH ADA teks lain selain JSON response (tidak perlu markdown code block)
 
   const getContainerClasses = () => {
     switch(ratio) {
-      case '1:1': return 'aspect-square w-full max-w-[400px] shrink-0';
-      case '4:5': return 'aspect-[4/5] w-full max-w-[360px] shrink-0';
-      case '9:16': return 'aspect-[9/16] w-full max-w-[320px] shrink-0';
-      default: return 'aspect-square w-full shrink-0';
+      case '1:1': return 'aspect-square w-[360px] flex-shrink-0';
+      case '4:5': return 'aspect-[4/5] w-[360px] flex-shrink-0';
+      case '9:16': return 'aspect-[9/16] w-[360px] flex-shrink-0';
+      default: return 'aspect-square w-[360px] flex-shrink-0';
     }
   };
 
@@ -369,17 +348,8 @@ TIDAK BOLEH ADA teks lain selain JSON response (tidak perlu markdown code block)
 
       {/* Main Workspace */}
       <div className="flex-1 flex flex-col lg:flex-row min-w-0 bg-slate-950">
-        {slides.length === 0 ? (
-            <div className="flex-1 flex flex-col items-center justify-center text-slate-500 p-8 text-center bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-slate-900 to-slate-950">
-                <div className="w-20 h-20 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center mb-6 shadow-2xl">
-                    <ImageIcon className="w-8 h-8 opacity-40 text-emerald-500" />
-                </div>
-                <h3 className="text-xl font-bold tracking-tight text-slate-300">Workspace Kosong</h3>
-                <p className="text-sm mt-3 max-w-sm text-slate-500 leading-relaxed">Pilih konfigurasi dan klik Generate Idea di panel navigasi untuk memulai draf teks & visual.</p>
-            </div>
-        ) : (
-            <>
-                {/* Panel Wording Editor */}
+          <>
+              {/* Panel Wording Editor */}
                 <div className="w-full lg:w-[400px] border-b lg:border-b-0 lg:border-r border-slate-800 bg-slate-900/50 flex flex-col shrink-0">
                     <div className="p-4 border-b border-slate-800 flex items-center justify-between shrink-0 bg-slate-900/80 backdrop-blur-md sticky top-0 z-10">
                         <h3 className="text-[11px] font-bold uppercase tracking-widest text-emerald-400">Editor Draf</h3>
@@ -436,16 +406,25 @@ TIDAK BOLEH ADA teks lain selain JSON response (tidak perlu markdown code block)
 
                         {/* Wording List */}
                         {slides.map((slide, index) => (
-                            <div key={slide.id} className="relative pl-4 border-l-2 border-slate-800 focus-within:border-emerald-500/50 transition-colors">
-                                <div className="absolute -left-[9px] top-0 bg-slate-800 text-slate-400 text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold">{index + 1}</div>
+                            <div key={slide.id} className="relative pl-6 pb-2 border-l-2 border-slate-800 focus-within:border-emerald-500/50 transition-colors">
+                                <div className="absolute -left-[12px] top-0 bg-slate-800 text-slate-400 text-[10px] w-6 h-6 rounded-full flex items-center justify-center font-bold z-10">{index + 1}</div>
                                 
-                                <div className="space-y-3">
-                                    <input
-                                        value={slide.headline}
-                                        onChange={e => updateSlide(index, 'headline', e.target.value)}
-                                        placeholder="Headline (Opsional)"
-                                        className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-amber-400 font-bold text-sm focus:border-amber-500/50 outline-none transition-colors"
-                                    />
+                                <div className="flex flex-col gap-3">
+                                    <div className="flex items-center gap-2">
+                                        <input
+                                            value={slide.headline}
+                                            onChange={e => updateSlide(index, 'headline', e.target.value)}
+                                            placeholder="Headline (Opsional)"
+                                            className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-amber-400 font-bold text-sm focus:border-amber-500/50 outline-none transition-colors"
+                                        />
+                                        <button 
+                                            onClick={() => removeSlide(index)}
+                                            className="bg-slate-900 border border-slate-800 hover:bg-red-500/10 hover:border-red-500/30 text-slate-400 hover:text-red-400 p-2.5 rounded-lg transition-colors shrink-0 flex items-center justify-center"
+                                            title="Hapus Slide"
+                                        >
+                                            <Trash2 className="w-4 h-4" />
+                                        </button>
+                                    </div>
                                     <textarea
                                         value={slide.body}
                                         onChange={e => updateSlide(index, 'body', e.target.value)}
@@ -456,6 +435,14 @@ TIDAK BOLEH ADA teks lain selain JSON response (tidak perlu markdown code block)
                                 </div>
                             </div>
                         ))}
+                        
+                        <button 
+                            onClick={addSlide}
+                            className="w-full py-3.5 border-2 border-dashed border-slate-800 rounded-xl text-slate-400 font-bold text-sm hover:border-emerald-500/50 hover:text-emerald-400 transition-colors flex items-center justify-center gap-2"
+                        >
+                            <Plus className="w-5 h-5" />
+                            Tambah Slide
+                        </button>
                     </div>
                 </div>
 
@@ -471,8 +458,8 @@ TIDAK BOLEH ADA teks lain selain JSON response (tidak perlu markdown code block)
                         </button>
                     </div>
                     
-                    <div className="flex-1 overflow-x-auto overflow-y-auto p-8 custom-scrollbar">
-                        <div className="flex flex-nowrap lg:flex-wrap gap-8 justify-start lg:justify-center items-start min-w-max lg:min-w-0 pb-12">
+                    <div className="flex-1 overflow-x-auto overflow-y-auto custom-scrollbar">
+                        <div className="flex flex-nowrap lg:flex-wrap gap-8 justify-center items-center bg-[#111] p-10 min-w-max lg:min-w-0 pb-20">
                             {[...slides, { id: 'outro-slide', isOutro: true } as any].map((slide, index) => {
                                 // Determine styling based on Microvlog rules
                                 const isMicrovlog = contentType === 'Microvlog';
@@ -643,8 +630,7 @@ TIDAK BOLEH ADA teks lain selain JSON response (tidak perlu markdown code block)
                         </div>
                     </div>
                 </div>
-            </>
-        )}
+          </>
       </div>
     </div>
   );
