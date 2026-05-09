@@ -30,7 +30,7 @@ export default function AIChecker({ apiKeyProp }: { apiKeyProp: string }) {
       return;
     }
 
-    const activeKey = apiKeyProp || (typeof process !== 'undefined' ? process.env.GEMINI_API_KEY : '');
+    const activeKey = apiKeyProp || process.env.GEMINI_API_KEY;
     if (!activeKey) {
       setError('API Key is missing. Please provide it in the header.');
       return;

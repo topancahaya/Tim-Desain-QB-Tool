@@ -47,7 +47,8 @@ export default function ContentGenerator({ apiKeyProp }: { apiKeyProp: string })
   };
 
   const handleGenerate = async () => {
-    if (!apiKeyProp) {
+    const activeKey = apiKeyProp || process.env.GEMINI_API_KEY;
+    if (!activeKey) {
       setError('Harap masukkan API Key terlebih dahulu di sidebar kiri.');
       return;
     }
@@ -61,7 +62,7 @@ export default function ContentGenerator({ apiKeyProp }: { apiKeyProp: string })
     setImagePrompt(`Cinematic concept for: ${topic}`);
 
     try {
-      const genAI = new GoogleGenerativeAI(apiKeyProp);
+      const genAI = new GoogleGenerativeAI(activeKey);
       const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
       const prompt = `Buat konten draf untuk ${contentType} tentang topik "${topic}".
 Jumlah slide yang dibutuhkan: ${slideCount}.
@@ -162,7 +163,7 @@ TIDAK BOLEH ADA teks lain selain JSON response (tidak perlu markdown code block)
               });
               const a = document.createElement('a');
               a.href = url;
-              a.download = `slide-${i + 1}.png`;
+              a.download = i === 0 ? 'cover.png' : (i === slides.length ? 'outro.png' : `slide-${i}.png`);
               document.body.appendChild(a);
               a.click();
               document.body.removeChild(a);
@@ -407,7 +408,9 @@ TIDAK BOLEH ADA teks lain selain JSON response (tidak perlu markdown code block)
                         {/* Wording List */}
                         {slides.map((slide, index) => (
                             <div key={slide.id} className="relative pl-6 pb-2 border-l-2 border-slate-800 focus-within:border-emerald-500/50 transition-colors">
-                                <div className="absolute -left-[12px] top-0 bg-slate-800 text-slate-400 text-[10px] w-6 h-6 rounded-full flex items-center justify-center font-bold z-10">{index + 1}</div>
+                                <div className="absolute -left-[12px] top-0 bg-slate-800 text-slate-400 text-[9px] px-1.5 min-w-6 h-6 rounded-full flex items-center justify-center font-bold z-10 uppercase tracking-tighter shadow-lg ring-1 ring-slate-700">
+                                    {index === 0 ? 'Cover' : index}
+                                </div>
                                 
                                 <div className="flex flex-col gap-3">
                                     <div className="flex items-center gap-2">
