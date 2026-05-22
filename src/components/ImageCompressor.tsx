@@ -246,7 +246,7 @@ export default function ImageCompressor() {
                 {img.compressedUrl && (
                   <a
                     href={img.compressedUrl}
-                    download={`optimized-${img.file.name}`}
+                    download={img.file.name}
                     className="mt-auto py-2.5 bg-white/10 hover:bg-white/20 text-white text-center text-[9px] font-bold uppercase tracking-[0.2em] rounded-xl transition-all"
                   >
                     Download

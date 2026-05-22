@@ -3,7 +3,7 @@ import { Loader2, ImagePlus, X } from 'lucide-react';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import Markdown from 'react-markdown';
 
-export default function AIChecker({ apiKeyProp, modelProp }: { apiKeyProp: string, modelProp: string }) {
+export default function AIChecker({ apiKeyProp }: { apiKeyProp: string }) {
   const [text, setText] = useState('');
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [result, setResult] = useState<string | null>(null);
@@ -13,33 +13,26 @@ export default function AIChecker({ apiKeyProp, modelProp }: { apiKeyProp: strin
   const fileToGenerativePart = async (file: File): Promise<{inlineData: {data: string, mimeType: string}}> => {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const result = reader.result as string;
-          const base64 = result.split(',')[1];
-          if (!base64) throw new Error("Gagal mengekstrak data base64.");
-          resolve({
-            inlineData: { data: base64, mimeType: file.type }
-          });
-        } catch (e) {
-          reject(e);
-        }
+      reader.onloadend = () => {
+        const base64 = (reader.result as string).split(',')[1];
+        resolve({
+          inlineData: { data: base64, mimeType: file.type }
+        });
       };
-      reader.onerror = (e) => reject(new Error("Gagal membaca file gambar."));
+      reader.onerror = reject;
       reader.readAsDataURL(file);
     });
   };
 
   const handleAnalyze = async (mode: 'typo' | 'validity') => {
-    // Validation: Require image for analysis as per user request
-    if (imageFiles.length === 0) {
-      setError(`⚠️ Mohon lampirkan gambar desain Anda terlebih dahulu untuk ${mode === 'typo' ? 'mengecek typo' : 'memverifikasi logika'}.`);
+    if (!text.trim() && imageFiles.length === 0) {
+      setError('Mohon berikan teks atau lampirkan gambar desain untuk dianalisis.');
       return;
     }
 
     const activeKey = apiKeyProp || (typeof process !== 'undefined' ? process.env.GEMINI_API_KEY : '');
     if (!activeKey) {
-      setError('Harap masukkan API Key (Sumopod) di sidebar terlebih dahulu.');
+      setError('API Key is missing. Please provide it in the header.');
       return;
     }
 
@@ -48,46 +41,24 @@ export default function AIChecker({ apiKeyProp, modelProp }: { apiKeyProp: strin
     setIsAnalyzing(true);
 
     try {
-      console.log(`[AI Logic] Memulai analisis ${mode} menggunakan model: ${modelProp}`);
-      
       const genAI = new GoogleGenerativeAI(activeKey);
-      const model = genAI.getGenerativeModel(
-        { model: modelProp },
-        { baseUrl: "https://ai.sumopod.com" }
-      );
+      const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
       
-      const inputContext = text ? `Catatan Pengguna/Konteks Tambahan:\n"""\n${text}\n"""` : '';
+      const inputContent = `Catatan Pengguna/Konteks Tambahan:\n"""\n${text || "(Tidak ada teks tambahan yang diberikan. Ekstrak teks langsung dari gambar desain yang dilampirkan.)"}\n"""`;
       let promptText = '';
-      const summaryInstruction = `\n\nPENTING: Di bagian paling akhir respons, WAJIB berikan bagian blok "🎯 KESIMPULAN & HIGHLIGHT" yang berisi poin-poin berikut secara ringkas:
-- 📝 Status Typo/Error: (Ada / Tidak ada)
-- 🚀 Status Kelayakan Rilis: (Siap Rilis / Perlu Revisi)
-- 💡 Catatan Final: (1-2 kalimat alasan singkat)`;
+      const summaryInstruction = `\n\nPENTING: Di bagian paling akhir respons, WAJIB berikan bagian blok "🎯 KESIMPULAN & HIGHLIGHT" yang berisi poin-poin berikut secara ringkas:\n- 📝 Status Typo/Error: (Ada / Tidak ada)\n- 🚀 Status Kelayakan Rilis: (Siap Rilis / Perlu Revisi)\n- 💡 Catatan Final: (1-2 kalimat alasan singkat)`;
       
       if (mode === 'typo') {
-        promptText = `Bertindaklah sebagai profesional UI/UX copywriter dan editor. Analisis gambar yang dilampirkan. Ekstrak semua teks dari desain tersebut. 
-        Tugas Anda:
-        1. Identifikasi adanya salah ketik (typo) atau kesalahan ejaan.
-        2. Cek kesalahan tata bahasa (grammar/PUEBI).
-        3. Berikan saran perbaikan alur logika atau keterbacaan (wording context).
-        4. Berikan daftar teks yang sudah diperbaiki sepenuhnya.
-
-        BERIKAN SELURUH RESPONS DALAM BAHASA INDONESIA.${summaryInstruction}\n\n${inputContext}`;
+        promptText = `Bertindaklah sebagai profesional UI/UX copywriter dan editor. Ekstrak semua teks dari desain/gambar yang dilampirkan. Analisis adanya salah ketik (typo), kesalahan tata bahasa, dan perbaiki alur logika serta keterbacaan (konteks wording). Berikan saran mendetail dan teks yang sudah diperbaiki sepenuhnya. BERIKAN SELURUH RESPONS DALAM BAHASA INDONESIA.${summaryInstruction}\n\n${inputContent}`;
       } else {
-        promptText = `Bertindaklah sebagai peneliti dan pengecek fakta (fact-checker). Ekstrak semua teks dari desain/gambar yang dilampirkan. 
-        Tugas Anda:
-        1. Verifikasi keabsahan kutipan, referensi, atau klaim (dalil/fakta) yang ditemukan di dalam desain.
-        2. Identifikasi apakah informasi tersebut akurat atau menyesatkan.
-        3. Kutip sumber aslinya jika memungkinkan.
-        4. Koreksi bagian yang meleset atau distorsi informasi.
-
-        BERIKAN SELURUH RESPONS DALAM BAHASA INDONESIA.${summaryInstruction}\n\n${inputContext}`;
+        promptText = `Bertindaklah sebagai peneliti dan pengecek fakta (fact-checker). Ekstrak semua teks dari desain/gambar yang dilampirkan. Verifikasi keabsahan kutipan, referensi, atau klaim (dalil) yang ditemukan langsung di dalam desain. Identifikasi apakah itu akurat, kutip sumber aslinya jika memungkinkan, dan perbaiki distorsi atau info yang meleset. BERIKAN SELURUH RESPONS DALAM BAHASA INDONESIA.${summaryInstruction}\n\n${inputContent}`;
       }
 
-      const imageParts = await Promise.all(imageFiles.map(fileToGenerativePart));
-      
-      console.log('Mengirim file ke AI...', imageParts.map(p => ({ mimeType: p.inlineData.mimeType, size: p.inlineData.data.length })));
-      
-      const parts: any[] = [{ text: promptText }, ...imageParts];
+      const parts: any[] = [];
+      for (const file of imageFiles) {
+        parts.push(await fileToGenerativePart(file));
+      }
+      parts.push({ text: promptText });
 
       const resultResp = await model.generateContent(parts);
       const response = await resultResp.response;
@@ -96,13 +67,10 @@ export default function AIChecker({ apiKeyProp, modelProp }: { apiKeyProp: strin
       if (responseText) {
         setResult(responseText);
       } else {
-        setError('Gagal mendapatkan respons valid dari AI. Pastikan file gambar tidak terlalu besar atau rusak.');
+        setError('Failed to retrieve a valid response from the AI.');
       }
     } catch (err: any) {
-      console.error("Analysis Error Detailed:", err);
-      let errorMsg = err?.message || 'Error executing AI model.';
-      if (errorMsg.includes('404')) errorMsg = "Model atau Endpoint tidak ditemukan. Jika menggunakan GPT/Claude, pastikan format Sumopod didukung.";
-      setError(`${errorMsg} (Coba gunakan gemini-1.5-flash untuk stabilitas multimodal terbaik)`);
+      setError(err?.message || 'Error executing AI model. Check your constraints or API key.');
     } finally {
       setIsAnalyzing(false);
     }
@@ -175,13 +143,6 @@ export default function AIChecker({ apiKeyProp, modelProp }: { apiKeyProp: strin
           <div className="space-y-4 flex-1">
             {error ? (
               <p className="text-[11px] sm:text-xs text-red-400 leading-relaxed font-sans">{error}</p>
-            ) : isAnalyzing ? (
-              <div className="flex flex-col items-center justify-center gap-3 py-10">
-                <Loader2 className="w-8 h-8 text-emerald-500 animate-spin" />
-                <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold animate-pulse">
-                  AI sedang membaca desain Anda...
-                </p>
-              </div>
             ) : result ? (
               <div className="prose prose-invert prose-sm sm:prose-base prose-p:font-serif prose-headings:font-serif max-w-none text-white/70">
                 <Markdown>{result}</Markdown>

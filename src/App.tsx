@@ -7,24 +7,18 @@ import { LayoutDashboard, FileImage, ShieldCheck, PenTool, Key } from 'lucide-re
 export default function App() {
   const [apiKey, setApiKey] = useState('');
   const [activeTab, setActiveTab] = useState<'image' | 'issue' | 'content'>('content');
-  const [selectedModel, setSelectedModel] = useState('gemini-1.5-flash');
 
   useEffect(() => {
-    // Load saved settings from LocalStorage on mount
+    // Load saved API key from LocalStorage on mount
     const savedKey = localStorage.getItem('gemini_api_key');
-    const savedModel = localStorage.getItem('selected_ai_model');
-    if (savedKey) setApiKey(savedKey);
-    if (savedModel) setSelectedModel(savedModel);
+    if (savedKey) {
+      setApiKey(savedKey);
+    }
   }, []);
 
   const saveApiKey = (key: string) => {
     localStorage.setItem('gemini_api_key', key);
     setApiKey(key);
-  };
-
-  const handleModelChange = (model: string) => {
-    localStorage.setItem('selected_ai_model', model);
-    setSelectedModel(model);
   };
 
   return (
@@ -73,25 +67,7 @@ export default function App() {
 
         </nav>
 
-        <div className="p-6 border-t border-slate-800 flex flex-col gap-4">
-            <div className="bg-slate-900 px-4 py-3 rounded-xl border border-slate-800 flex flex-col gap-2 focus-within:border-emerald-500/50 transition-colors">
-              <div className="flex items-center gap-2 text-[10px] uppercase tracking-widest text-slate-500 font-bold mb-1">
-                <PenTool className="w-3 h-3" />
-                <span>Pilih Model AI</span>
-              </div>
-              <select 
-                value={selectedModel}
-                onChange={(e) => handleModelChange(e.target.value)}
-                className="bg-transparent border-none outline-none text-xs w-full text-slate-300 appearance-none cursor-pointer focus:ring-0"
-              >
-                <option value="gemini-1.5-flash">gemini-1.5-flash</option>
-                <option value="gemini-1.5-pro">gemini-1.5-pro</option>
-                <option value="gpt-4o">gpt-4o</option>
-                <option value="gpt-4o-mini">gpt-4o-mini</option>
-                <option value="claude-3-5-sonnet">claude-3-5-sonnet</option>
-              </select>
-            </div>
-
+        <div className="p-6 border-t border-slate-800">
             <div className="bg-slate-900 px-4 py-3 rounded-xl border border-slate-800 flex flex-col gap-2 focus-within:border-emerald-500/50 transition-colors">
               <div className="flex items-center gap-2 text-[10px] uppercase tracking-widest text-slate-500 font-bold mb-1">
                 <Key className="w-3 h-3" />
@@ -100,7 +76,7 @@ export default function App() {
               </div>
               <input 
                 type="password" 
-                placeholder="SUMOPOD_API_KEY" 
+                placeholder="GEMINI_API_KEY" 
                 value={apiKey}
                 onChange={(e) => saveApiKey(e.target.value)}
                 className="bg-transparent border-none outline-none text-xs w-full text-slate-300 placeholder:text-slate-600 font-mono"
@@ -128,14 +104,14 @@ export default function App() {
                 <p className="text-sm text-slate-400">AI-powered linguistic analysis and fact-checking.</p>
               </div>
               <div className="flex-1 min-h-[600px]">
-                <AIChecker apiKeyProp={apiKey} modelProp={selectedModel} />
+                <AIChecker apiKeyProp={apiKey} />
               </div>
            </div>
         )}
 
         {activeTab === 'content' && (
           <div className="h-full flex flex-col">
-            <ContentGenerator apiKeyProp={apiKey} modelProp={selectedModel} />
+            <ContentGenerator apiKeyProp={apiKey} />
           </div>
         )}
       </main>

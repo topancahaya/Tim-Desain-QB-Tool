@@ -12,7 +12,7 @@ type SlideData = {
 type RatioType = '1:1' | '4:5' | '9:16';
 type TypographyType = 'serif' | 'sans' | 'display';
 
-export default function ContentGenerator({ apiKeyProp, modelProp }: { apiKeyProp: string, modelProp: string }) {
+export default function ContentGenerator({ apiKeyProp }: { apiKeyProp: string }) {
   const [topic, setTopic] = useState('');
   const [contentType, setContentType] = useState('Microvlog');
   const [ratio, setRatio] = useState<RatioType>('4:5');
@@ -51,25 +51,19 @@ export default function ContentGenerator({ apiKeyProp, modelProp }: { apiKeyProp
       setError('Harap masukkan API Key terlebih dahulu di sidebar kiri.');
       return;
     }
-    if (!topic && !bgImage) {
-      setError('Topik konten tidak boleh kosong, atau lampirkan gambar sebagai referensi.');
+    if (!topic) {
+      setError('Topik konten tidak boleh kosong.');
       return;
     }
     
     setIsGenerating(true);
     setError(null);
-    if (topic) setImagePrompt(`Cinematic concept for: ${topic}`);
+    setImagePrompt(`Cinematic concept for: ${topic}`);
 
     try {
-      console.log(`[ContentGen] Memulai pembuatan konten ${contentType} menggunakan model: ${modelProp}`);
-      
       const genAI = new GoogleGenerativeAI(apiKeyProp);
-      const model = genAI.getGenerativeModel(
-        { model: modelProp },
-        { baseUrl: "https://ai.sumopod.com" }
-      );
-
-      const prompt = `Buat konten draf untuk ${contentType} ${topic ? `tentang topik "${topic}"` : 'berdasarkan gambar/desain yang dilampirkan'}.
+      const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+      const prompt = `Buat konten draf untuk ${contentType} tentang topik "${topic}".
 Jumlah slide yang dibutuhkan: ${slideCount}.
 Setiap slide harus memiliki:
 - headline (Max 5-7 kata, bisa dikosongkan jika tidak relevan)
@@ -83,24 +77,7 @@ Berikan output dalam format JSON berupa array of objects. Format objek:
 }
 TIDAK BOLEH ADA teks lain selain JSON response (tidak perlu markdown code block).`;
 
-      const parts: any[] = [{ text: prompt }];
-
-      // If user uploaded a background image, use it as context for generation
-      if (bgImage) {
-        const mimeType = bgImage.split(';')[0].split(':')[1];
-        const base64Data = bgImage.split(',')[1];
-        console.log(`[ContentGen] Melampirkan gambar context (${mimeType}, length: ${base64Data.length})`);
-        
-        parts.push({
-          inlineData: {
-            data: base64Data,
-            mimeType: mimeType
-          }
-        });
-      }
-
-      console.log('[ContentGen] Mengirim request ke Sumopod API...');
-      const result = await model.generateContent(parts);
+      const result = await model.generateContent(prompt);
       const response = await result.response;
       let textContent = response.text() || '';
       textContent = textContent.replace(/```json/gi, '').replace(/```/gi, '').trim();
