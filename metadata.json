@@ -1,6 +1,6 @@
 {
   "name": "QB EDITO",
-  "description": "Client-side image compressor for PNG and JPEG images.",
+  "description": "Media utility studio featuring image compression and Whisper audio transcription.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
