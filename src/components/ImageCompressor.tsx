@@ -205,7 +205,7 @@ export default function ImageCompressor() {
                 className="px-6 py-3 bg-white text-black hover:bg-zinc-200 text-[10px] font-bold uppercase tracking-widest rounded-full transition-colors disabled:opacity-50 flex items-center justify-center gap-2 flex-1 md:flex-none"
               >
                 {isCompressing ? <RefreshCw className="w-3 h-3 animate-spin" /> : null}
-                {isCompressing ? 'Optimizing...' : 'Compress'}
+                {isCompressing ? 'Compressing...' : 'Compress'}
               </button>
             </div>
           </div>

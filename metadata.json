@@ -1,6 +1,6 @@
 {
   "name": "QB EDITO",
-  "description": "Client-side image compressor and AI-powered text/issue checker using Gemini.",
+  "description": "Client-side image compressor for PNG and JPEG images.",
   "requestFramePermissions": [],
-  "majorCapabilities": []
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
