@@ -1,19 +1,31 @@
 import { useState, useRef } from 'react';
-import { UploadCloud, RefreshCw, X, Plus } from 'lucide-react';
+import { UploadCloud, RefreshCw, X, Plus, Link2, Unlink, Maximize2, RotateCcw } from 'lucide-react';
 import UPNG from 'upng-js';
 
 type ImageItem = {
   id: string;
   file: File;
   originalUrl: string;
+  originalWidth: number;
+  originalHeight: number;
   compressedUrl: string | null;
   compressedSize: number | null;
+  outputWidth?: number | null;
+  outputHeight?: number | null;
 };
 
 export default function ImageCompressor() {
   const [images, setImages] = useState<ImageItem[]>([]);
   const [quality, setQuality] = useState(0.82);
   const [isCompressing, setIsCompressing] = useState(false);
+  
+  // Resize Dimensions state
+  const [enableResize, setEnableResize] = useState(false);
+  const [keepRatio, setKeepRatio] = useState(true);
+  const [widthInput, setWidthInput] = useState<string>('');
+  const [heightInput, setHeightInput] = useState<string>('');
+  const [currentRatio, setCurrentRatio] = useState<number>(1);
+  const [lastEdited, setLastEdited] = useState<'width' | 'height'>('width');
   
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -25,21 +37,108 @@ export default function ImageCompressor() {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
-      const newItems: ImageItem[] = Array.from(e.target.files)
-        .filter(f => f.type.match('image/jpeg') || f.type.match('image/png'))
-        .map(file => ({
-          id: Math.random().toString(36).substring(7),
-          file,
-          originalUrl: URL.createObjectURL(file),
-          compressedUrl: null,
-          compressedSize: null
-        }));
-      setImages(prev => [...prev, ...newItems]);
+      const files = Array.from(e.target.files).filter(
+        f => f.type.match('image/jpeg') || f.type.match('image/png')
+      );
+
+      const loadedItems: ImageItem[] = await Promise.all(
+        files.map(file => {
+          return new Promise<ImageItem>((resolve) => {
+            const url = URL.createObjectURL(file);
+            const img = new Image();
+            img.onload = () => {
+              const width = img.naturalWidth || img.width;
+              const height = img.naturalHeight || img.height;
+              resolve({
+                id: Math.random().toString(36).substring(7),
+                file,
+                originalUrl: url,
+                originalWidth: width,
+                originalHeight: height,
+                compressedUrl: null,
+                compressedSize: null
+              });
+            };
+            img.onerror = () => {
+              resolve({
+                id: Math.random().toString(36).substring(7),
+                file,
+                originalUrl: url,
+                originalWidth: 0,
+                originalHeight: 0,
+                compressedUrl: null,
+                compressedSize: null
+              });
+            };
+            img.src = url;
+          });
+        })
+      );
+
+      setImages(prev => {
+        const combined = [...prev, ...loadedItems];
+        // If this is the first image or dimension input is empty, initialize dimensions
+        if (prev.length === 0 && loadedItems.length > 0) {
+          const first = loadedItems[0];
+          if (first.originalWidth > 0 && first.originalHeight > 0) {
+            setWidthInput(String(first.originalWidth));
+            setHeightInput(String(first.originalHeight));
+            setCurrentRatio(first.originalWidth / first.originalHeight);
+          }
+        }
+        return combined;
+      });
     }
     // reset input
     e.target.value = '';
+  };
+
+  const handleWidthChange = (val: string) => {
+    setWidthInput(val);
+    setLastEdited('width');
+    const w = parseFloat(val);
+    if (keepRatio && currentRatio > 0 && !isNaN(w) && w > 0) {
+      const calculatedH = Math.round(w / currentRatio);
+      setHeightInput(String(calculatedH));
+    }
+  };
+
+  const handleHeightChange = (val: string) => {
+    setHeightInput(val);
+    setLastEdited('height');
+    const h = parseFloat(val);
+    if (keepRatio && currentRatio > 0 && !isNaN(h) && h > 0) {
+      const calculatedW = Math.round(h * currentRatio);
+      setWidthInput(String(calculatedW));
+    }
+  };
+
+  const handleToggleKeepRatio = () => {
+    const next = !keepRatio;
+    setKeepRatio(next);
+    if (next) {
+      const w = parseFloat(widthInput);
+      const h = parseFloat(heightInput);
+      if (!isNaN(w) && !isNaN(h) && w > 0 && h > 0) {
+        setCurrentRatio(w / h);
+      } else if (images.length > 0 && images[0].originalWidth && images[0].originalHeight) {
+        setCurrentRatio(images[0].originalWidth / images[0].originalHeight);
+      }
+    }
+  };
+
+  const handlePreset = (percent: number) => {
+    const baseW = images[0]?.originalWidth || parseFloat(widthInput) || 1200;
+    const baseH = images[0]?.originalHeight || parseFloat(heightInput) || 800;
+    const newW = Math.round(baseW * (percent / 100));
+    const newH = Math.round(baseH * (percent / 100));
+    setWidthInput(String(newW));
+    setHeightInput(String(newH));
+    if (baseW > 0 && baseH > 0) {
+      setCurrentRatio(baseW / baseH);
+    }
   };
 
   const removeImage = (id: string) => {
@@ -96,26 +195,55 @@ export default function ImageCompressor() {
                 img.onerror = reject;
             });
 
-            canvas.width = img.width;
-            canvas.height = img.height;
+            const naturalW = img.naturalWidth || img.width;
+            const naturalH = img.naturalHeight || img.height;
+
+            let targetWidth = naturalW;
+            let targetHeight = naturalH;
+
+            if (enableResize) {
+              const w = parseFloat(widthInput);
+              const h = parseFloat(heightInput);
+
+              if (keepRatio) {
+                const imgRatio = naturalW / naturalH;
+                if (lastEdited === 'height' && !isNaN(h) && h > 0) {
+                  targetHeight = Math.round(h);
+                  targetWidth = Math.round(h * imgRatio);
+                } else if (!isNaN(w) && w > 0) {
+                  targetWidth = Math.round(w);
+                  targetHeight = Math.round(w / imgRatio);
+                }
+              } else {
+                if (!isNaN(w) && w > 0) targetWidth = Math.round(w);
+                if (!isNaN(h) && h > 0) targetHeight = Math.round(h);
+              }
+            }
+
+            targetWidth = Math.max(1, targetWidth);
+            targetHeight = Math.max(1, targetHeight);
+
+            canvas.width = targetWidth;
+            canvas.height = targetHeight;
             
             // Clear canvas to ensure transparency is handled correctly
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            ctx.clearRect(0, 0, targetWidth, targetHeight);
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
 
             let compressedUrl = '';
             let fileSize = 0;
 
             if (item.file.type === 'image/png') {
                 // Use UPNG for PNG quantization
-                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const imageData = ctx.getImageData(0, 0, targetWidth, targetHeight);
                 
                 // Map quality (0.1 - 1.0) to number of colors (2 to 256)
-                // 0 means lossless in some implementations, but here we want quantization
                 const cnum = Math.max(2, Math.floor(quality * 256));
                 
                 // UPNG.encode expects an array of buffers
-                const compressedBuffer = UPNG.encode([imageData.data.buffer], canvas.width, canvas.height, cnum);
+                const compressedBuffer = UPNG.encode([imageData.data.buffer], targetWidth, targetHeight, cnum);
                 const blob = new Blob([compressedBuffer], { type: 'image/png' });
                 
                 // Cleanup previous compressed URL if exists
@@ -136,7 +264,9 @@ export default function ImageCompressor() {
             updatedImages[i] = {
                 ...item,
                 compressedUrl: compressedUrl,
-                compressedSize: fileSize
+                compressedSize: fileSize,
+                outputWidth: targetWidth,
+                outputHeight: targetHeight
             };
         } catch (error) {
             console.error('Error compressing image:', item.file.name, error);
@@ -148,7 +278,7 @@ export default function ImageCompressor() {
   };
 
   return (
-    <div className="flex-1 flex flex-col gap-8 h-full">
+    <div className="flex-1 flex flex-col gap-6 h-full">
       
       {images.length === 0 ? (
         <div className="flex-1 border border-dashed border-white/10 rounded-3xl flex flex-col items-center justify-center bg-white/[0.01] relative overflow-hidden group min-h-[400px]">
@@ -170,44 +300,166 @@ export default function ImageCompressor() {
           <div className="absolute inset-0 bg-gradient-to-b from-transparent to-white/[0.02] pointer-events-none"></div>
         </div>
       ) : (
-        <div className="flex flex-col gap-8 flex-1">
-          {/* Top Control Bar */}
-          <div className="border border-slate-800 p-6 rounded-3xl bg-slate-900/50 flex flex-col md:flex-row items-end md:items-center justify-between gap-6">
+        <div className="flex flex-col gap-6 flex-1">
+          {/* Top Control Bar with Compression & Dimension Resize */}
+          <div className="border border-slate-800 p-6 rounded-3xl bg-slate-900/50 flex flex-col gap-6">
             
-            <div className="flex flex-col gap-2 flex-1 w-full max-w-md">
-              <div className="flex justify-between items-end">
-                <span className="text-[10px] uppercase tracking-widest opacity-40 font-bold">Compression Level</span>
-                <span className="text-xl font-serif italic">{Math.round(quality * 100)}%</span>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+              
+              {/* Compression Quality */}
+              <div className="flex flex-col gap-3 p-4 bg-slate-950/60 border border-slate-800/80 rounded-2xl">
+                <div className="flex justify-between items-center">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] uppercase tracking-widest text-slate-400 font-bold">Kualitas Kompresi</span>
+                  </div>
+                  <span className="text-lg font-serif italic text-emerald-400">{Math.round(quality * 100)}%</span>
+                </div>
+                <div className="relative flex items-center w-full h-2 my-1">
+                  <input
+                    type="range"
+                    min="0.1"
+                    max="1"
+                    step="0.01"
+                    value={quality}
+                    onChange={(e) => setQuality(parseFloat(e.target.value))}
+                    className="w-full h-[3px] bg-slate-800 rounded-full appearance-none outline-none z-10 cursor-pointer accent-emerald-400"
+                  />
+                </div>
+                <div className="flex justify-between text-[9px] uppercase tracking-wider text-slate-500 font-medium">
+                  <span>Ukuran Lebih Kecil (10%)</span>
+                  <span>Kualitas Tinggi (100%)</span>
+                </div>
               </div>
-              <div className="relative flex items-center w-full h-2">
-                <input
-                  type="range"
-                  min="0.1"
-                  max="1"
-                  step="0.01"
-                  value={quality}
-                  onChange={(e) => setQuality(parseFloat(e.target.value))}
-                  className="w-full h-[2px] bg-white/10 rounded-full appearance-none outline-none z-10 cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white"
-                />
+
+              {/* Resize Dimensions Panel */}
+              <div className="flex flex-col gap-3 p-4 bg-slate-950/60 border border-slate-800/80 rounded-2xl">
+                <div className="flex justify-between items-center">
+                  <div className="flex items-center gap-2">
+                    <Maximize2 className="w-3.5 h-3.5 text-emerald-400" />
+                    <span className="text-[10px] uppercase tracking-widest text-slate-400 font-bold">Ubah Dimensi (Resize)</span>
+                  </div>
+                  <label className="flex items-center gap-2 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={enableResize}
+                      onChange={(e) => setEnableResize(e.target.checked)}
+                      className="rounded accent-emerald-500 w-3.5 h-3.5 cursor-pointer"
+                    />
+                    <span className="text-xs text-slate-300 font-medium">Aktifkan</span>
+                  </label>
+                </div>
+
+                <div className={`flex flex-col gap-3 transition-opacity ${enableResize ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
+                  {/* Inputs: Width, Link/Keep Ratio, Height */}
+                  <div className="flex items-center gap-2">
+                    
+                    {/* Width input */}
+                    <div className="flex-1 flex flex-col gap-1">
+                      <div className="flex justify-between text-[9px] uppercase tracking-wider text-slate-400 font-bold">
+                        <span>Lebar</span>
+                      </div>
+                      <div className="relative flex items-center">
+                        <input
+                          type="number"
+                          min="1"
+                          placeholder="Lebar"
+                          value={widthInput}
+                          onChange={(e) => handleWidthChange(e.target.value)}
+                          className="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-2 pr-8 text-xs font-mono text-white focus:border-emerald-500/50 outline-none transition-colors"
+                        />
+                        <span className="absolute right-2.5 text-[10px] text-slate-500 font-mono pointer-events-none">px</span>
+                      </div>
+                    </div>
+
+                    {/* Keep Ratio Toggle Button */}
+                    <div className="flex flex-col items-center justify-end pt-4 shrink-0">
+                      <button
+                        type="button"
+                        onClick={handleToggleKeepRatio}
+                        title={keepRatio ? "Keep Ratio Aktif (Klik untuk matikan)" : "Keep Ratio Nonaktif (Klik untuk aktifkan)"}
+                        className={`p-2.5 rounded-xl border transition-all flex items-center justify-center ${
+                          keepRatio 
+                            ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.2)]' 
+                            : 'bg-slate-900 border-slate-700 text-slate-500 hover:text-slate-300'
+                        }`}
+                      >
+                        {keepRatio ? <Link2 className="w-4 h-4" /> : <Unlink className="w-4 h-4" />}
+                      </button>
+                    </div>
+
+                    {/* Height input */}
+                    <div className="flex-1 flex flex-col gap-1">
+                      <div className="flex justify-between text-[9px] uppercase tracking-wider text-slate-400 font-bold">
+                        <span>Tinggi</span>
+                      </div>
+                      <div className="relative flex items-center">
+                        <input
+                          type="number"
+                          min="1"
+                          placeholder="Tinggi"
+                          value={heightInput}
+                          onChange={(e) => handleHeightChange(e.target.value)}
+                          className="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-2 pr-8 text-xs font-mono text-white focus:border-emerald-500/50 outline-none transition-colors"
+                        />
+                        <span className="absolute right-2.5 text-[10px] text-slate-500 font-mono pointer-events-none">px</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Keep Ratio Indicator & Quick Presets */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/60">
+                    <div className="flex items-center gap-1.5 text-[10px]">
+                      <span className={`w-1.5 h-1.5 rounded-full ${keepRatio ? 'bg-emerald-400 shadow-[0_0_6px_rgba(16,185,129,0.6)]' : 'bg-slate-600'}`}></span>
+                      <span className={keepRatio ? 'text-emerald-400 font-medium' : 'text-slate-500'}>
+                        {keepRatio ? 'Keep ratio aktif (otomatis hitung tinggi/lebar)' : 'Keep ratio nonaktif'}
+                      </span>
+                    </div>
+                    
+                    {/* Preset buttons */}
+                    <div className="flex items-center gap-1">
+                      <span className="text-[9px] uppercase tracking-wider text-slate-500 mr-1">Skala:</span>
+                      {[25, 50, 75, 100].map(pct => (
+                        <button
+                          key={pct}
+                          type="button"
+                          onClick={() => handlePreset(pct)}
+                          className="px-2 py-0.5 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-[9px] font-mono hover:text-white transition-colors"
+                        >
+                          {pct}%
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-slate-800/60">
+              <div className="text-xs text-slate-400">
+                <span className="font-medium text-white">{images.length}</span> gambar siap diproses
+              </div>
+
+              <div className="flex items-center gap-3 w-full sm:w-auto">
+                <button 
+                  onClick={removeAll}
+                  className="px-5 py-2.5 bg-red-500/10 text-red-400 hover:bg-red-500/20 text-[10px] font-bold uppercase tracking-widest rounded-full transition-colors flex-1 sm:flex-none text-center"
+                >
+                  Clear All
+                </button>
+                <button
+                  onClick={compressImages}
+                  disabled={isCompressing}
+                  className="px-7 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[10px] font-bold uppercase tracking-widest rounded-full transition-all disabled:opacity-50 flex items-center justify-center gap-2 flex-1 sm:flex-none shadow-[0_0_15px_rgba(16,185,129,0.25)]"
+                >
+                  {isCompressing ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : null}
+                  {isCompressing ? 'Memproses...' : 'Proses Gambar'}
+                </button>
               </div>
             </div>
 
-            <div className="flex items-center gap-3 w-full md:w-auto">
-              <button 
-                onClick={removeAll}
-                className="px-6 py-3 bg-red-500/10 text-red-400 hover:bg-red-500/20 text-[10px] font-bold uppercase tracking-widest rounded-full transition-colors flex-1 md:flex-none text-center"
-              >
-                Clear All
-              </button>
-              <button
-                onClick={compressImages}
-                disabled={isCompressing}
-                className="px-6 py-3 bg-white text-black hover:bg-zinc-200 text-[10px] font-bold uppercase tracking-widest rounded-full transition-colors disabled:opacity-50 flex items-center justify-center gap-2 flex-1 md:flex-none"
-              >
-                {isCompressing ? <RefreshCw className="w-3 h-3 animate-spin" /> : null}
-                {isCompressing ? 'Compressing...' : 'Compress'}
-              </button>
-            </div>
           </div>
 
           {/* Grid of Images */}
@@ -224,6 +476,7 @@ export default function ImageCompressor() {
                   <button 
                     onClick={() => removeImage(img.id)}
                     className="p-1.5 bg-white/5 hover:bg-white/10 rounded-full text-white/50 hover:text-white transition-colors shrink-0"
+                    title="Hapus gambar"
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -234,20 +487,40 @@ export default function ImageCompressor() {
                   <img src={img.compressedUrl || img.originalUrl} alt={img.file.name} className="w-full h-full object-contain" />
                 </div>
 
+                {/* Dimensions Info */}
+                <div className="bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/80 flex flex-col gap-1 text-[10px] font-mono">
+                  <div className="flex items-center justify-between text-slate-400">
+                    <span className="text-[9px] uppercase tracking-wider text-slate-500 font-sans font-bold">Dimensi Asli:</span>
+                    <span>{img.originalWidth > 0 ? `${img.originalWidth} × ${img.originalHeight} px` : 'Loading...'}</span>
+                  </div>
+                  {enableResize && (
+                    <div className="flex items-center justify-between text-emerald-400 pt-1 border-t border-slate-800/60">
+                      <span className="text-[9px] uppercase tracking-wider text-slate-500 font-sans font-bold">Dimensi Baru:</span>
+                      <span>
+                        {img.outputWidth 
+                          ? `${img.outputWidth} × ${img.outputHeight} px` 
+                          : widthInput && heightInput 
+                            ? `~${widthInput} × ${heightInput} px`
+                            : '-'}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
                 {/* Footer Data */}
                 <div className="flex items-center justify-between">
-                  <span className="text-[9px] uppercase tracking-widest opacity-60">New Size:</span>
+                  <span className="text-[9px] uppercase tracking-widest opacity-60">Ukuran Baru:</span>
                   <span className={`text-[11px] font-medium ${img.compressedSize ? 'text-emerald-400' : 'text-gray-500'}`}>
                     {img.compressedSize ? formatSize(img.compressedSize) : 'Pending...'}
                   </span>
                 </div>
 
-                {/* Download Button */}
+                {/* Download Button - exact original file name as required */}
                 {img.compressedUrl && (
                   <a
                     href={img.compressedUrl}
                     download={img.file.name}
-                    className="mt-auto py-2.5 bg-white/10 hover:bg-white/20 text-white text-center text-[9px] font-bold uppercase tracking-[0.2em] rounded-xl transition-all"
+                    className="mt-auto py-2.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 text-center text-[9px] font-bold uppercase tracking-[0.2em] rounded-xl transition-all"
                   >
                     Download
                   </a>
@@ -279,3 +552,4 @@ export default function ImageCompressor() {
     </div>
   );
 }
+
